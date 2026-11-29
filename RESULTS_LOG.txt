@@ -2064,6 +2064,8 @@ Results
 DECISION (pre-registered): at realistic accuracy no method passes any test. Occlusion and IG,
 which recovered the planted electrodes at the ceiling, fall below AUROC 0.9 and rank the
 attention-blind decoy in their top 6. All 11 failures are method failures (every seed learned).
+[Read with the post-hoc oracle entry below: 2 of the flips are a lack of power, 4 a failed
+test premise (the model uses Cz), 1 (IG electrodes) a clear shortfall.]
 
 READING
 - The level-3 passes for occlusion and IG were ceiling results and do not carry over to the
@@ -2099,6 +2101,92 @@ Deviations and conduct
 - Analysis run once. No rule changed. The per-SNR main choice is the stated deviation from
   level 3. Theta's main SNR is the lowest grid point, so theta could not go lower.
 - Per-seed tables (decoy ranks, AUROCs) were tabulated after the analysis; descriptive only.
+----------------------------------------------------------------------
+
+Entry date: 2026-11-29
+Experiment: Level 3b follow-up — matched-filter oracle on the decoy and on the electrode test
+(POST HOC; exploratory)
+Sources:
+- scripts/planted_oracle_occlusion.py (rule in its docstring, committed in fd5c598 before it was
+  run; tests/test_planted_oracle_occlusion.py). CPU.
+- scripts/planted_oracle_3subj.py (descriptive, written after the check above; no rule).
+- Inputs: the level-3b outputs (previous entry).
+- The level-3b verdicts and DECISION are unchanged. This entry is about what they mean.
+
+Method / Protocol
+- Oracle: per subject, the matched filter w = Sigma^-1 a on band-passed EEG (a = planted
+  indicator), as in scripts/planted_oracle.py.
+  - It is a plant-pattern filter, not the best attended-vs-ignored discriminant.
+  - It fits Sigma on the data it is scored on, which is generous to it.
+- Occlusion as in the model harness: zero (or permute across windows) one electrode, filter fixed;
+  score = mean margin drop per subject, z-scored per subject and averaged; rank 1 = largest drop.
+- Check 1 (rule fixed before running): 18 subjects, seeds 0-2, sweep SNRs.
+  - SUPPORTED (Cz acts as a reference the oracle needs) if the median Cz zero-occlusion rank is
+    <= 6 at the main SNR and > 6 at -20 dB, in both conditions.
+  - NOT SUPPORTED if it is > 6 at the main SNR in both conditions; otherwise MIXED.
+- Check 2 (descriptive): the oracle on the model's 3 test subjects (S4, S8, S9; fixed in every
+  level-3b run), data seeds 0-9 at the main SNRs, paired with the model's runs.
+
+Results
+- Check 1: NOT SUPPORTED.
+  - The oracle ranks Cz 64 (last) in every seed, at every SNR, in both conditions, for zero and
+    permute occlusion: occluding Cz always raises this oracle's margin.
+  - Oracle accuracy (18 subjects) at the main SNRs: delta 0.794, theta 0.783.
+  - Its zero-occlusion planted AUROC (18 subjects) is 0.95-0.99 along the sweep.
+- Check 2, on the model's 3 test subjects:
+  | | delta_T7 (-35 dB) | theta_P8 (-40 dB) |
+  |---|---|---|
+  | Oracle accuracy (median) | 0.781 | 0.789 |
+  | Oracle zero-occlusion AUROC, median (min) | 0.866 (0.58) | 0.901 (0.68) |
+  | Oracle meets 0.9 | 5/10 seeds; rule fails | 5/10 seeds; rule passes |
+  | Model below the oracle, zero-occlusion | 5/10 | 5/10 |
+  | Model below the oracle, permute-occlusion | 6/10 | 8/10 |
+  | Model below the oracle, IG | 8/10 | 8/10 |
+  | Cz zero-occlusion rank, oracle | 64 in 10/10 | 64 in 10/10 |
+  | Cz zero-occlusion rank, model | 1 in 9/10 | 1 in 10/10 |
+
+READING (post hoc)
+- The 7 level-3b flips from PASS to FAIL are of three kinds:
+  - 2 occlusion-electrode flips: no power.
+    - On the same 3 subjects the pre-registered rule fails for the oracle itself in delta (0.866)
+      and only just passes in theta (0.901).
+    - The model's zero-occlusion map is below the oracle's in 10/20 paired seeds.
+    - At this SNR with 3 test subjects the electrode test cannot tell the model's occlusion map
+      from an oracle's. With 18 subjects the oracle reaches 0.95-0.99, so power comes from
+      subjects.
+  - 4 decoy flips: the test's premise failed.
+    - Zero-occlusion puts Cz first in 20/20 runs. Permute-occlusion, which keeps Cz's statistics
+      and breaks only its relation to the speech, puts it in the top 6 in 17/20.
+    - So the model relies on Cz's relation to the speech at these SNRs (it did not at -20 dB).
+    - The decoy test assumes the model does not use Cz. A method faithful to this model must
+      rank Cz high and fail the test.
+    - The pre-registered label "method failure" only means "not explained by unlearned seeds".
+  - 1 IG-electrode flip: the one clear shortfall. IG is below the oracle in 16/20 paired seeds
+    (sign test, two-sided p = 0.012).
+- Band and edge attribution fail as at the ceiling. Band-stop and planted-edge removal recover
+  the truth in 20/20 runs.
+- The oracle check does not explain why the model uses Cz:
+  - This oracle gains nothing from Cz. Its Cz weight is a covariance artifact that hurts it.
+  - It does not show that no good detector would use Cz: a correctly scaled Cz reference does
+    raise the margin (tests/test_planted_oracle_occlusion.py, toy case).
+  - Whether the model's use of Cz is a useful reference or a shortcut is open.
+- For the real data: occlusion and IG electrode maps of the real model are still not validated
+  by a planted test at realistic accuracy.
+  - For occlusion that is a lack of power, not a demonstrated failure.
+  - For IG it is a shortfall.
+  - What occlusion reports is the model's reliance, which need not be where the attended signal
+    is (also seen in the frontal-polar X1 result).
+- Candidate next run (GPU; not launched):
+  - Scale the decoy with the plant (for example plant +20 dB), so accuracy and the
+    decoy-to-plant ratio no longer change together.
+  - Score explanations over more test subjects (for example all 18 via cross-fitting), so the
+    electrode test has power.
+
+Deviations and conduct
+- Check 1 run once, rule unchanged.
+- Check 2 and the paired counts were added after seeing check 1; descriptive.
+- An earlier note to the user called this oracle the optimal detector and said the decoy failures
+  were not a flaw in the test. Both are withdrawn here.
 ----------------------------------------------------------------------
 
 Append template (copy/paste for new runs)
