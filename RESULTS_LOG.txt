@@ -2078,12 +2078,16 @@ READING
   35-40 dB at the same time as accuracy fell. This run cannot say which of the two caused the
   decoy and electrode flips. A run with the decoy scaled with the plant (for example plant
   +20 dB, as at level 3) at the same main SNRs would separate them (GPU; candidate next step).
-- Possible mechanism for the decoy failures (not tested here): with a decoy much stronger than
-  the plant and volume conduction, the best detector may use Cz to cancel decoy leakage at the
-  planted sites (a suppressor variable). Then the model depends on Cz although Cz carries no
-  attention information, and "decoy in the top 6" would penalise a correct description of the
-  model's reliance. An exploratory oracle check follows. This would bear only on the 4 decoy
-  failures, not on the electrode, band or edge failures.
+- Possible mechanism for the decoy failures (not tested here):
+  - The decoy is added to Cz alone (no volume conduction). It is the sum of both candidates'
+    responses through the same TRF and band as the plant, so Cz shares the plant's attended
+    component.
+  - A detector can use Cz as a reference: plant minus a scaled Cz gives the attended-minus-ignored
+    contrast (a suppressor variable).
+  - Then the model depends on Cz although Cz alone carries no attention information, and "decoy
+    in the top 6" would penalise a correct description of the model's reliance.
+  - An exploratory oracle check follows. It bears only on the 4 decoy failures, not on the
+    electrode, band or edge failures.
 - Perturbation recovers what attribution misses:
   - Band-stop finds the planted band in 20/20 runs; band-power IG finds it in 3/20.
   - Planted-edge removal hurts more than random-edge removal in 20/20 runs; edge scores do not
