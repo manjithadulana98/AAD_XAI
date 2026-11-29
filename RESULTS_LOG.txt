@@ -1065,6 +1065,8 @@ Results
 DECISION (pre-registered): occlusion and IG recover planted electrodes and are
 not fooled by the decoy at the main SNR. Attention fails as an electrode and as
 an edge explanation. Band-power IG fails; band-stop recovers the planted band.
+[Qualified 2026-11-29: these passes were ceiling results; at realistic accuracy (about
+0.74-0.80) every method fails every test; see the level-3b entry.]
 
 Notes
 - CEILING: the model is at 100% accuracy at every SNR in the sweep. Real DTU
@@ -1991,6 +1993,108 @@ READING
 Deviations and conduct
 - Analysis run once. No rule changed. The exploratory comparison was added after seeing the
   results and is labelled as such.
+----------------------------------------------------------------------
+
+Entry date: 2026-11-29
+Experiment: Interpretability level 3b — planted ground truth at realistic accuracy
+Sources:
+- notebooks/kaggle_run_xai_level3b.py (parts A and B as two kernels in parallel:
+  dulanamanjitha/xai-level3b-planted-a, dulanamanjitha/xai-level3b-planted-b; both at commit
+  ff7ed65; 99 and 92 min GPU).
+- src/aad_xai/xai/planted_eval.py (verdict rules, the level-3 rules unchanged; checked to
+  reproduce every level-3 verdict on the level-3 output before the run).
+- scripts/planted_oracle.py (matched-filter oracle; chose the SNR range before any training).
+- scripts/analyse_xai_level3b.py, run once. Rules in the notebook header; analysis and tests
+  written before the run.
+- xai_level3b_A.json, xai_level3b_B.json (Kaggle outputs; untracked).
+- This entry QUALIFIES the 2026-11-09 level-3 decision (see READING).
+
+Method / Protocol
+- Level 3 unchanged: generator, conditions (delta 1-4 Hz around T7; theta 4-8 Hz around P8;
+  6 planted electrodes), decoy Cz at 0 dB (attention-blind), round-9 StimulusGAT recipe,
+  fold sgso_g0_k0, explanation harness, every pass/fail threshold.
+- New: SNR sweep -40, -35, -32.5, -30, -27.5, -25, -22.5, -20 dB (seeds 0-2). The oracle reaches
+  0.70 at about -40 dB (delta) and -43 dB (theta) and 1.00 at -20 dB.
+- Gate: -20 dB median accuracy >= 0.99 in each condition (reproduces level 3).
+- Main SNR per condition: lowest sweep SNR with median accuracy >= 0.70. Deviation from level 3,
+  which used one SNR for both conditions. Then seeds 0-9 at the main SNR; null seeds 0-2.
+- Primary: verdicts on all seeds. Secondary: verdicts on learned seeds (validation >= 0.60);
+  a method failing only because of unlearned seeds would be labelled "model failure".
+- Regime label: realistic / near ceiling / spread.
+
+Results
+- Gates: -20 dB median accuracy 1.000 in both conditions; the main SNR recomputed from the sweep
+  matches the notebook's choice.
+- Sweep (median test accuracy):
+  | SNR (dB) | -40 | -35 | -32.5 | -30 | -27.5 | -25 | -22.5 | -20 |
+  |---|---|---|---|---|---|---|---|---|
+  | delta_T7 | 0.625 | 0.800 | 0.883 | 0.925 | 0.967 | 0.983 | 0.996 | 1.000 |
+  | theta_P8 | 0.721 | 0.867 | 0.938 | 0.975 | 0.992 | 1.000 | 1.000 | 1.000 |
+- Main SNR: delta_T7 -35 dB, theta_P8 -40 dB (the lowest grid point).
+- Regime: both REALISTIC.
+  - delta: 10 seeds, accuracy 0.78-0.86, median 0.80.
+  - theta: 0.68-0.80, median 0.74.
+  - Learned 10/10 in both, so the learned-seed analysis equals the primary one.
+- Validity: V1, V2, V3 hold in both conditions (V3 p = 0.001 each).
+- Electrodes (median AUROC, delta / theta), threshold 0.9:
+    occlusion (zero)     0.872 / 0.879  FAIL   (level 3: 1.000 / 1.000 PASS)
+    occlusion (permute)  0.807 / 0.838  FAIL   (level 3: 0.989 / 0.994 PASS)
+    IG                   0.763 / 0.655  FAIL   (level 3: 1.000 / 1.000 PASS)
+    attention            0.565 / 0.598  FAIL   (level 3: FAIL)
+  Per seed AUROC varies widely; some seeds rank planted electrodes below average (IG 0.25 and
+  0.26, zero-occlusion 0.34).
+- Decoy: every method FAILS (Cz in the top 6 in some seed; level 3: every method PASSED).
+  - Cz in the top 6, out of 10 seeds per condition (delta / theta):
+    | Method | delta | theta |
+    |---|---|---|
+    | zero-occlusion | 10/10 (rank 1 in 9) | 10/10 (rank 1 in 10) |
+    | permute-occlusion | 9 | 8 |
+    | IG | 7 | 4 |
+    | attention | 9 | 0 |
+  - Attention fails on delta only.
+- Bands: band-power IG ranks the planted band first in 10% (delta) and 20% (theta) of seeds.
+  FAIL (level 3: FAIL). Band-stop ranks it first in 20/20 runs.
+- Edges (V3 holds, so scored): attention 0.589 / 0.676, attention x gradient 0.557 / 0.471.
+  Both FAIL (level 3: FAIL). Planted-edge removal drops the margin more than random edges in
+  every run (0.04-0.33 vs -0.05-0.01).
+- Null: accuracy 0.496 / 0.500 / 0.496 (chance).
+- Verdict changes vs level 3: 7 of 11 tests flip from PASS to FAIL (electrodes for both
+  occlusions and IG; decoy for all four methods). None flips the other way.
+
+DECISION (pre-registered): at realistic accuracy no method passes any test. Occlusion and IG,
+which recovered the planted electrodes at the ceiling, fall below AUROC 0.9 and rank the
+attention-blind decoy in their top 6. All 11 failures are method failures (every seed learned).
+
+READING
+- The level-3 passes for occlusion and IG were ceiling results and do not carry over to the
+  accuracy range of the real model (about 0.69). Electrode explanations of the real model
+  cannot be treated as validated by the planted test.
+- Decoy importance depends on SNR in both runs:
+  - Occlusion put Cz in its top 6 at -10 and -5 dB (level 3, descriptive).
+  - It ranked Cz last at -22.5 and -20 dB.
+  - It ranks Cz first at -25 dB and below.
+  The level-3 pass came from that narrow window.
+- CONFOUND: the decoy stayed at 0 dB, so the decoy-to-plant ratio rose from 20 dB (level 3) to
+  35-40 dB at the same time as accuracy fell. This run cannot say which of the two caused the
+  decoy and electrode flips. A run with the decoy scaled with the plant (for example plant
+  +20 dB, as at level 3) at the same main SNRs would separate them (GPU; candidate next step).
+- Possible mechanism for the decoy failures (not tested here): with a decoy much stronger than
+  the plant and volume conduction, the best detector may use Cz to cancel decoy leakage at the
+  planted sites (a suppressor variable). Then the model depends on Cz although Cz carries no
+  attention information, and "decoy in the top 6" would penalise a correct description of the
+  model's reliance. An exploratory oracle check follows. This would bear only on the 4 decoy
+  failures, not on the electrode, band or edge failures.
+- Perturbation recovers what attribution misses:
+  - Band-stop finds the planted band in 20/20 runs; band-power IG finds it in 3/20.
+  - Planted-edge removal hurts more than random-edge removal in 20/20 runs; edge scores do not
+    rank the planted edges.
+- The model sits near the oracle: delta 0.80 vs about 0.8 at -35 dB; theta 0.74 vs 0.79 at
+  -40 dB. "Realistic" here also means close to the best achievable accuracy.
+
+Deviations and conduct
+- Analysis run once. No rule changed. The per-SNR main choice is the stated deviation from
+  level 3. Theta's main SNR is the lowest grid point, so theta could not go lower.
+- Per-seed tables (decoy ranks, AUROCs) were tabulated after the analysis; descriptive only.
 ----------------------------------------------------------------------
 
 Append template (copy/paste for new runs)
